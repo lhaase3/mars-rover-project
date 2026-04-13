@@ -9,8 +9,10 @@ from sklearn.mixture import GaussianMixture
 from sklearn.metrics import davies_bouldin_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
+from src.terrain import feature_columns
 
-FEATURES = ["elevation", "slope", "roughness", "texture_contrast"]
+
+FEATURES = feature_columns()
 
 
 def add_pca_components(df: pd.DataFrame, n_components: int = 2) -> tuple[pd.DataFrame, list[float]]:

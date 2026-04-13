@@ -9,14 +9,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import networkx as nx
-import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.mixture import GaussianMixture
 from sklearn.metrics import davies_bouldin_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
+
+from src.graph import compare_route_strategies
+from src.navigation.mission import annotate_mission_columns, mission_to_dict, select_science_mission
+from src.terrain import TerrainGridConfig, feature_columns, generate_mars_like_terrain_grid
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +30,8 @@ OUTPUT_CSV = PROCESSED_DIR / "terrain_clustered.csv"
 @dataclass
 class Config:
     random_state: int = 42
-    n_samples: int = 600
+    n_rows: int = 100
+    n_cols: int = 100
     n_clusters: int = 4
     gmm_components: int = 4
 
@@ -37,29 +40,16 @@ def load_or_generate_data(cfg: Config) -> pd.DataFrame:
     if INPUT_CSV.exists():
         return pd.read_csv(INPUT_CSV)
 
-    rng = np.random.default_rng(cfg.random_state)
-    df = pd.DataFrame(
-        {
-            "elevation": rng.normal(0.0, 1.2, cfg.n_samples),
-            "slope": np.abs(rng.normal(8.0, 4.0, cfg.n_samples)),
-            "roughness": np.abs(rng.normal(0.55, 0.25, cfg.n_samples)),
-            "texture_contrast": np.abs(rng.normal(0.65, 0.30, cfg.n_samples)),
-            "x": rng.integers(0, 30, cfg.n_samples),
-            "y": rng.integers(0, 30, cfg.n_samples),
-        }
+    terrain_cfg = TerrainGridConfig(
+        n_rows=cfg.n_rows,
+        n_cols=cfg.n_cols,
+        random_state=cfg.random_state,
     )
-
-    # A simple proxy for traversal cost you can later replace with domain logic.
-    df["traversal_cost"] = (
-        0.45 * df["slope"]
-        + 0.35 * df["roughness"] * 10
-        + 0.20 * df["texture_contrast"] * 10
-    )
-    return df
+    return generate_mars_like_terrain_grid(terrain_cfg)
 
 
 def run_pca(df: pd.DataFrame) -> pd.DataFrame:
-    feature_cols = ["elevation", "slope", "roughness", "texture_contrast"]
+    feature_cols = feature_columns()
     scaler = StandardScaler()
     X = scaler.fit_transform(df[feature_cols])
 
@@ -75,7 +65,7 @@ def run_pca(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def run_clustering(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
-    feature_cols = ["elevation", "slope", "roughness", "texture_contrast"]
+    feature_cols = feature_columns()
     X = StandardScaler().fit_transform(df[feature_cols])
 
     kmeans = KMeans(n_clusters=cfg.n_clusters, random_state=cfg.random_state, n_init=20)
@@ -96,40 +86,6 @@ def run_clustering(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     return out
 
 
-def build_navigation_graph(df: pd.DataFrame) -> nx.Graph:
-    # Build a sparse graph where each terrain point connects to nearby points.
-    graph = nx.Graph()
-    points = df[["x", "y", "traversal_cost"]].reset_index(drop=True)
-
-    for i, row in points.iterrows():
-        graph.add_node(i, x=float(row.x), y=float(row.y), cost=float(row.traversal_cost))
-
-    coords = points[["x", "y"]].to_numpy()
-    for i in range(len(coords)):
-        for j in range(i + 1, len(coords)):
-            dist = np.linalg.norm(coords[i] - coords[j])
-            if dist <= 2.0:
-                edge_weight = float(dist + 0.1 * (points.iloc[i].traversal_cost + points.iloc[j].traversal_cost))
-                graph.add_edge(i, j, weight=edge_weight)
-
-    return graph
-
-
-def demo_path(graph: nx.Graph) -> None:
-    if graph.number_of_nodes() < 2 or graph.number_of_edges() == 0:
-        print("Graph too sparse for path demo.")
-        return
-
-    start = 0
-    end = graph.number_of_nodes() - 1
-    if nx.has_path(graph, start, end):
-        path = nx.shortest_path(graph, source=start, target=end, weight="weight")
-        cost = nx.shortest_path_length(graph, source=start, target=end, weight="weight")
-        print(f"Demo path length={len(path)} nodes, weighted_cost={cost:.2f}")
-    else:
-        print("No path found between demo start/end nodes.")
-
-
 def main() -> None:
     cfg = Config()
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
@@ -138,8 +94,17 @@ def main() -> None:
     df = run_pca(df)
     df = run_clustering(df, cfg)
 
-    graph = build_navigation_graph(df)
-    demo_path(graph)
+    mission = select_science_mission(df, random_state=cfg.random_state, min_start_goal_distance=45.0)
+    df = annotate_mission_columns(df, mission)
+    route_comparison = compare_route_strategies(
+        df,
+        mission.start_index,
+        mission.goal_index,
+        cluster_col="cluster_kmeans",
+    )
+
+    print("Mission:", mission_to_dict(mission))
+    print("Route comparison:", route_comparison)
 
     df.to_csv(OUTPUT_CSV, index=False)
     print(f"Saved clustered terrain table to: {OUTPUT_CSV}")
