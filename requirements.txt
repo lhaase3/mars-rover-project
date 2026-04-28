@@ -10,3 +10,4 @@ Pillow>=10.4
 jupyter>=1.1
 tqdm>=4.66
 requests>=2.32
+rasterio>=1.3
