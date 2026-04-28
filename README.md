@@ -17,34 +17,30 @@ This project directly targets CSCI 4022 methods:
 - Proposal due: Tuesday, April 14, 2026
 - Final submission due: Thursday, April 23, 2026
 
+
 ## Repository Layout
 - `instructions/`: course instructions and provided PDFs
 - `data/raw/`: downloaded Mars imagery or source terrain data
 - `data/processed/`: derived tabular features and clean datasets
 - `notebooks/1_data_generation.ipynb`: data loading and synthetic fallback generation
-- `notebooks/2_pca_analysis.ipynb`: PCA analysis and explained variance
-- `notebooks/3_clustering.ipynb`: k-means and GMM comparison
+- `notebooks/2_pca_analysis.ipynb`: PCA analysis and explained variance (follows standard PCA steps: standardization, covariance, eigen decomposition, projection)
+- `notebooks/3_clustering.ipynb`: k-means and GMM comparison (standard clustering methods)
 - `notebooks/4_navigation.ipynb`: graph build and route search demo
 - `src/terrain.py`: terrain feature and dataset utilities
 - `src/clustering.py`: PCA and clustering helpers
 - `src/graph.py`: graph construction and pathfinding helpers
-- `src/features/`: feature extraction and preprocessing code
-- `src/models/`: clustering and PCA modules
 - `src/navigation/`: graph construction and path scoring
 - `results/plots/`: exported charts for report/video
 - `results/maps/`: exported terrain and path visualizations
-- `reports/`: figures, metrics, and final report artifacts
 - `report.md`: report draft template (export to PDF for final submission)
 - `docs/`: planning and rubric alignment notes
 
-## Quick Start
-1. Create and activate a virtual environment.
-2. Install dependencies:
-   - `pip install -r requirements.txt`
-3. Run the baseline pipeline:
-   - `python src/pipeline.py`
+**Outputs:**
+- Plots and figures are saved to `results/plots/`.
+- Maps and visualizations are saved to `results/maps/`.
+- Metrics and comparison tables are saved to `results/metrics/`.
 
-The baseline pipeline can run on synthetic data, so you can start validating methods before pulling full Mars datasets.
+**Note:** PCA and clustering steps in this project follow standard textbook methods (see notebooks for code and equations).
 
 ## Minimum Viable Results (Week 1)
 - A cleaned feature table with slope/elevation/roughness/texture-like columns
@@ -58,4 +54,3 @@ The baseline pipeline can run on synthetic data, so you can start validating met
 - Full code/notebooks and reproducible workflow
 - GitHub repository with visible contribution history
 
-See `docs/project_kickoff.md` for a detailed task plan mapped to the proposal checklist and grading expectations.
